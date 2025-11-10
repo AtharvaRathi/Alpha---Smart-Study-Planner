@@ -1,0 +1,66 @@
+version: '3.8'
+
+services:
+  mongodb:
+    image: mongo:7.0
+    container_name: smart-study-planner-mongo
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: password123
+      MONGO_INITDB_DATABASE: smart_study_planner
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb_data:/data/db
+      - ./server/docker-entrypoint-initdb.d:/docker-entrypoint-initdb.d:ro
+    networks:
+      - smart-study-planner
+
+  server:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    container_name: smart-study-planner-server
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 5000
+      MONGODB_URI: mongodb://admin:password123@mongodb:27017/smart_study_planner?authSource=admin
+      JWT_ACCESS_SECRET: your-production-access-secret-here
+      JWT_REFRESH_SECRET: your-production-refresh-secret-here
+      ACCESS_TOKEN_TTL: 15m
+      REFRESH_TOKEN_TTL: 7d
+      CORS_ORIGIN: http://localhost:3000
+      LOG_LEVEL: info
+      UPLOAD_DIR: uploads
+    ports:
+      - "5000:5000"
+    depends_on:
+      - mongodb
+    volumes:
+      - ./server/uploads:/app/uploads
+    networks:
+      - smart-study-planner
+
+  client:
+    build:
+      context: ./client
+      dockerfile: Dockerfile
+    container_name: smart-study-planner-client
+    restart: unless-stopped
+    environment:
+      VITE_API_URL: http://localhost:5000
+    ports:
+      - "3000:80"
+    depends_on:
+      - server
+    networks:
+      - smart-study-planner
+
+volumes:
+  mongodb_data:
+
+networks:
+  smart-study-planner:
+    driver: bridge
